@@ -1,0 +1,27 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: uptime
+      POSTGRES_USER: uptime
+      POSTGRES_PASSWORD: local-only
+    volumes: [data:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U uptime]
+      interval: 3s
+      retries: 20
+  api:
+    build: .
+    ports: ["127.0.0.1:8000:8000"]
+    environment: &settings
+      DATABASE_URL: postgresql://uptime:local-only@db:5432/uptime
+      API_KEY: ${API_KEY:?Set API_KEY first}
+      ALLOW_PRIVATE_TARGETS: ${ALLOW_PRIVATE_TARGETS:-false}
+    depends_on: {db: {condition: service_healthy}}
+  worker:
+    build: .
+    command: [python, -m, app.worker]
+    environment: *settings
+    depends_on: {db: {condition: service_healthy}}
+volumes:
+  data:
